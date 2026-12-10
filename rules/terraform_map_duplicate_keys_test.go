@@ -5,6 +5,8 @@ import (
 
 	"github.com/hashicorp/hcl/v2"
 	"github.com/terraform-linters/tflint-plugin-sdk/helper"
+	"github.com/terraform-linters/tflint-plugin-sdk/tflint"
+	"github.com/terraform-linters/tflint-ruleset-terraform/terraform"
 )
 
 func Test_TerraformMapDuplicateKeys(t *testing.T) {
@@ -220,4 +222,48 @@ resource "null_resource" "test" {
 			helper.AssertIssues(t, tc.Expected, runner.Runner.(*helper.Runner).Issues)
 		})
 	}
+}
+
+type evaluateExprCounter struct {
+	tflint.Runner
+	calls int
+}
+
+func (r *evaluateExprCounter) EvaluateExpr(expr hcl.Expression, target interface{}, opts *tflint.EvaluateExprOption) error {
+	r.calls++
+	return r.Runner.EvaluateExpr(expr, target, opts)
+}
+
+func Test_TerraformMapDuplicateKeys_ConstantKeysAreNotSentToHost(t *testing.T) {
+	runner := &evaluateExprCounter{Runner: testRunner(t, map[string]string{"module.tf": `
+variable "k" {
+  default = "a"
+}
+
+resource "null_resource" "test" {
+  triggers = {
+    "a"     = 1
+    ("b")   = 2
+    (var.k) = 3
+  }
+}`})}
+
+	if err := NewTerraformMapDuplicateKeysRule().Check(runner); err != nil {
+		t.Fatalf("Unexpected error occurred: %s", err)
+	}
+
+	if runner.calls != 1 {
+		t.Fatalf("EvaluateExpr was called %d times, want 1: only the key that refers to a variable needs the host", runner.calls)
+	}
+	helper.AssertIssues(t, helper.Issues{
+		{
+			Rule:    NewTerraformMapDuplicateKeysRule(),
+			Message: `Duplicate key: "a", first defined at module.tf:8,5-8`,
+			Range: hcl.Range{
+				Filename: "module.tf",
+				Start:    hcl.Pos{Line: 10, Column: 5},
+				End:      hcl.Pos{Line: 10, Column: 12},
+			},
+		},
+	}, runner.Runner.(*terraform.Runner).Runner.(*helper.Runner).Issues)
 }
