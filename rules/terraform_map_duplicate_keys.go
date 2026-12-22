@@ -77,6 +77,9 @@ func (r *TerraformMapDuplicateKeysRule) checkObjectConsExpr(e hcl.Expression, ru
 		// @see https://github.com/hashicorp/hcl/blob/v2.21.0/hclsyntax/expression.go#L1311
 		if keyword := hcl.ExprAsKeyword(expr.Wrapped); !expr.ForceNonLiteral && keyword != "" {
 			val = cty.StringVal(keyword)
+		} else if constVal, ok := constantValue(expr); ok {
+			// A key without references, such as a quoted string, evaluates the same without the host.
+			val = constVal
 		} else {
 			err := runner.EvaluateExpr(expr, &val, nil)
 			if err != nil {
@@ -124,4 +127,15 @@ func (r *TerraformMapDuplicateKeysRule) checkObjectConsExpr(e hcl.Expression, ru
 	}
 
 	return diags
+}
+
+func constantValue(expr *hclsyntax.ObjectConsKeyExpr) (cty.Value, bool) {
+	if len(expr.Variables()) > 0 {
+		return cty.NilVal, false
+	}
+	val, diags := expr.Value(nil)
+	if diags.HasErrors() {
+		return cty.NilVal, false
+	}
+	return val, true
 }

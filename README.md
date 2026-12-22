@@ -10,7 +10,6 @@ This ruleset focus on possible errors and best practices about Terraform Languag
 ## Requirements
 
 - TFLint v0.46+
-- Go v1.26
 
 ## Installation
 
@@ -27,7 +26,7 @@ If you want to use a version different from the built-in version, you can declar
 ```hcl
 plugin "terraform" {
     enabled = true
-    version = "0.15.0"
+    version = "0.17.0"
     source  = "github.com/terraform-linters/tflint-ruleset-terraform"
 }
 ```
