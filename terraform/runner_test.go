@@ -234,8 +234,21 @@ module "vpc" {
 							End:      hcl.Pos{Line: 9, Column: 9},
 						},
 					},
-					Version:     nil,
-					VersionAttr: nil,
+					Version: version.Constraints{},
+					VersionAttr: &hclext.Attribute{
+						Name: "version",
+						Expr: parseExpr(t, `var.version`, hcl.Pos{Line: 10, Column: 13}),
+						Range: hcl.Range{
+							Filename: "main.tf",
+							Start:    hcl.Pos{Line: 10, Column: 3},
+							End:      hcl.Pos{Line: 10, Column: 24},
+						},
+						NameRange: hcl.Range{
+							Filename: "main.tf",
+							Start:    hcl.Pos{Line: 10, Column: 3},
+							End:      hcl.Pos{Line: 10, Column: 10},
+						},
+					},
 				},
 			},
 		},

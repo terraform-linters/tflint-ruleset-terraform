@@ -12,12 +12,13 @@ import (
 // ModuleCall represents a "module" block whose source statically resolved.
 //
 //   - Source is always a known, non-empty string and SourceAttr is always set.
-//   - VersionAttr is set if and only if the call pins a version. A version
-//     attribute that evaluates to null counts as unset, as in Terraform.
-//   - Version is set if and only if the constraint statically resolved.
-//     VersionAttr set with Version nil means the call pins a version whose
-//     value is not statically known (e.g. a const variable supplied at
-//     terraform init).
+//   - VersionAttr is set if and only if the block has a version attribute,
+//     whatever it evaluates to.
+//   - Version holds the constraints the attribute statically resolved to, such
+//     as "1.0.0" or ">= 1.0.0". It is empty but not nil when the attribute
+//     evaluates to null, which Terraform treats as unset. With VersionAttr
+//     set, a nil Version means the value is not statically known (e.g. a const
+//     variable supplied at terraform init).
 type ModuleCall struct {
 	Name        string
 	DefRange    hcl.Range
@@ -59,19 +60,19 @@ func decodeModuleCall(runner *Runner, block *hclext.Block) (*ModuleCall, hcl.Dia
 	if !exists {
 		return module, nil
 	}
+	module.VersionAttr = versionAttr
 
 	versionVal, versionDiags := evalModuleAttribute(runner, versionAttr.Expr)
 	if versionDiags.HasErrors() {
 		return nil, versionDiags
 	}
 	if !versionVal.IsKnown() || versionVal.IsMarked() {
-		module.VersionAttr = versionAttr
 		return module, nil
 	}
 	if versionVal.IsNull() {
+		module.Version = version.Constraints{}
 		return module, nil
 	}
-	module.VersionAttr = versionAttr
 
 	constraints, err := version.NewConstraint(versionVal.AsString())
 	if err != nil {

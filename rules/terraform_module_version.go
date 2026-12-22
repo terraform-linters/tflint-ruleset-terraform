@@ -86,7 +86,9 @@ func (r *TerraformModuleVersionRule) checkModule(runner tflint.Runner, module *t
 }
 
 func (r *TerraformModuleVersionRule) checkVersion(runner tflint.Runner, module *terraform.ModuleCall, config TerraformModuleVersionRuleConfig) error {
-	if module.VersionAttr == nil {
+	// Terraform treats a null version as unset
+	isNull := module.Version != nil && len(module.Version) == 0
+	if module.VersionAttr == nil || isNull {
 		return runner.EmitIssue(
 			r,
 			fmt.Sprintf("module %q should specify a version", module.Name),
