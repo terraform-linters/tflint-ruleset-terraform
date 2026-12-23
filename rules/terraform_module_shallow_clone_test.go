@@ -80,6 +80,14 @@ module "shallow_clone" {
 			Expected: helper.Issues{},
 		},
 		{
+			Name: "git module with depth other than 1",
+			Content: `
+module "shallow_clone" {
+  source = "git://github.com/hashicorp/consul.git?depth=5&ref=v1.0.0"
+}`,
+			Expected: helper.Issues{},
+		},
+		{
 			Name: "short commit ID (true negative) or short branch name with hex chars only (false negative)",
 			Content: `
 module "ambiguous" {
