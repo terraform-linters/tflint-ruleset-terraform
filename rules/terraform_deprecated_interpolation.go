@@ -74,8 +74,9 @@ var _ tflint.ExprWalker = (*terraformDeprecatedInterpolationWalker)(nil)
 type terraformDeprecatedInterpolationContext int
 
 const (
-	terraformDeprecatedInterpolationContextNormal terraformDeprecatedInterpolationContext = 0
-	terraformDeprecatedInterpolationContextObjKey terraformDeprecatedInterpolationContext = 1
+	terraformDeprecatedInterpolationContextNormal  terraformDeprecatedInterpolationContext = 0
+	terraformDeprecatedInterpolationContextObjKey  terraformDeprecatedInterpolationContext = 1
+	terraformDeprecatedInterpolationContextOperand terraformDeprecatedInterpolationContext = 2
 )
 
 func (w *terraformDeprecatedInterpolationWalker) Enter(expr hcl.Expression) hcl.Diagnostics {
@@ -85,6 +86,9 @@ func (w *terraformDeprecatedInterpolationWalker) Enter(expr hcl.Expression) hcl.
 	switch expr := expr.(type) {
 	case *hclsyntax.ObjectConsKeyExpr:
 		context = terraformDeprecatedInterpolationContextObjKey
+	case *hclsyntax.BinaryOpExpr, *hclsyntax.ConditionalExpr, *hclsyntax.UnaryOpExpr,
+		*hclsyntax.IndexExpr, *hclsyntax.RelativeTraversalExpr, *hclsyntax.SplatExpr:
+		context = terraformDeprecatedInterpolationContextOperand
 	case *hclsyntax.TemplateWrapExpr:
 		// hclsyntax.TemplateWrapExpr is a special node type used by HCL only
 		// for the situation where a template is just a single interpolation,
@@ -110,6 +114,9 @@ func (w *terraformDeprecatedInterpolationWalker) Enter(expr hcl.Expression) hcl.
 				message,
 				expr.Range(),
 				func(f tflint.Fixer) error {
+					if w.currentContext() == terraformDeprecatedInterpolationContextOperand && isOperation(expr.Wrapped) {
+						return f.ReplaceText(expr.Range(), "(", f.TextAt(expr.Wrapped.Range()), ")")
+					}
 					return f.ReplaceText(expr.Range(), f.TextAt(expr.Wrapped.Range()))
 				},
 			)
