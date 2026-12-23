@@ -89,6 +89,31 @@ variable "foo" {
 `,
 		},
 		{
+			Name: "multi-line comment followed by code",
+			Content: `
+/*
+	This comment spans multiple lines
+*/ x = 1
+`,
+			Expected: helper.Issues{
+				{
+					Rule:    NewTerraformCommentSyntaxRule(),
+					Message: "Comments should begin with #",
+					Range: hcl.Range{
+						Filename: "variables.tf",
+						Start: hcl.Pos{
+							Line:   2,
+							Column: 1,
+						},
+						End: hcl.Pos{
+							Line:   4,
+							Column: 3,
+						},
+					},
+				},
+			},
+		},
+		{
 			Name:    "double-slash comment without space",
 			Content: `//foo`,
 			Expected: helper.Issues{

@@ -73,12 +73,16 @@ func (r *TerraformCommentSyntaxRule) checkComments(runner tflint.Runner, filenam
 		return diags
 	}
 
-	for _, token := range tokens {
+	for i, token := range tokens {
 		if token.Type != hclsyntax.TokenComment || token.Bytes[0] == '#' {
 			continue
 		}
 
-		if err := r.emitCommentIssue(runner, filename, token); err != nil {
+		// The last token is always TokenEOF, so a comment is always followed by another token
+		next := tokens[i+1].Type
+		endsLine := next == hclsyntax.TokenNewline || next == hclsyntax.TokenEOF
+
+		if err := r.emitCommentIssue(runner, filename, token, endsLine); err != nil {
 			return err
 		}
 	}
@@ -86,7 +90,7 @@ func (r *TerraformCommentSyntaxRule) checkComments(runner tflint.Runner, filenam
 	return nil
 }
 
-func (r *TerraformCommentSyntaxRule) emitCommentIssue(runner tflint.Runner, filename string, token hclsyntax.Token) error {
+func (r *TerraformCommentSyntaxRule) emitCommentIssue(runner tflint.Runner, filename string, token hclsyntax.Token, endsLine bool) error {
 	const message = "Comments should begin with #"
 
 	// // style comments: replace // with #
@@ -106,6 +110,10 @@ func (r *TerraformCommentSyntaxRule) emitCommentIssue(runner tflint.Runner, file
 	}
 
 	return runner.EmitIssueWithFix(r, message, token.Range, func(f tflint.Fixer) error {
+		// Code following the comment on the same line would be commented out
+		if !endsLine {
+			return tflint.ErrFixNotSupported
+		}
 		return f.ReplaceText(token.Range, convertBlockComment(comment))
 	})
 }
