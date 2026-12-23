@@ -93,6 +93,36 @@ locals {
 }
 `,
 		},
+		{
+			Name: "deprecated lookup in a conditional",
+			Content: `
+locals {
+  value = lookup(var.enabled ? var.foo : var.bar, "a")
+}
+`,
+			Expected: helper.Issues{
+				{
+					Rule:    NewTerraformDeprecatedLookupRule(),
+					Message: "Lookup with 2 arguments is deprecated",
+					Range: hcl.Range{
+						Filename: "config.tf",
+						Start: hcl.Pos{
+							Line:   3,
+							Column: 11,
+						},
+						End: hcl.Pos{
+							Line:   3,
+							Column: 55,
+						},
+					},
+				},
+			},
+			Fixed: `
+locals {
+  value = (var.enabled ? var.foo : var.bar)["a"]
+}
+`,
+		},
 	}
 
 	rule := NewTerraformDeprecatedLookupRule()

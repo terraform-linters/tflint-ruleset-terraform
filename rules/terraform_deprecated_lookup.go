@@ -56,6 +56,9 @@ func (r *TerraformDeprecatedLookupRule) Check(runner tflint.Runner) error {
 				"Lookup with 2 arguments is deprecated",
 				call.Range(),
 				func(f tflint.Fixer) error {
+					if isOperation(call.Args[0]) {
+						return f.ReplaceText(call.Range(), "(", f.TextAt(call.Args[0].Range()), ")[", f.TextAt(call.Args[1].Range()), "]")
+					}
 					return f.ReplaceText(call.Range(), f.TextAt(call.Args[0].Range()), "[", f.TextAt(call.Args[1].Range()), "]")
 				},
 			); err != nil {
