@@ -48,6 +48,20 @@ func Test_TerraformUnusedRequiredProvidersRule(t *testing.T) {
 			Expected: helper.Issues{},
 		},
 		{
+			Name: "used - action",
+			Content: `
+				terraform {
+					required_providers {
+						local = {
+							source = "hashicorp/local"
+						}
+					}
+				}
+				action "local_command" "foo" {}
+			`,
+			Expected: helper.Issues{},
+		},
+		{
 			Name: "used - data source",
 			Content: `
 				terraform {
