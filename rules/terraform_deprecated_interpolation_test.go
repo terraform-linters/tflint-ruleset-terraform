@@ -227,6 +227,72 @@ resource "null_resource" "a" {
   }
 }`,
 		},
+		{
+			Name: "operation as an operand",
+			Content: `
+locals {
+  value = "${var.a ? "b" : "c"}" == "b"
+}`,
+			Expected: helper.Issues{
+				{
+					Rule:    NewTerraformDeprecatedInterpolationRule(),
+					Message: "Interpolation-only expressions are deprecated in Terraform v0.12.14",
+					Range: hcl.Range{
+						Filename: "config.tf",
+						Start:    hcl.Pos{Line: 3, Column: 11},
+						End:      hcl.Pos{Line: 3, Column: 33},
+					},
+				},
+			},
+			Fixed: `
+locals {
+  value = (var.a ? "b" : "c") == "b"
+}`,
+		},
+		{
+			Name: "operation as an indexed value",
+			Content: `
+locals {
+  value = "${var.a ? var.b : var.c}"[0]
+}`,
+			Expected: helper.Issues{
+				{
+					Rule:    NewTerraformDeprecatedInterpolationRule(),
+					Message: "Interpolation-only expressions are deprecated in Terraform v0.12.14",
+					Range: hcl.Range{
+						Filename: "config.tf",
+						Start:    hcl.Pos{Line: 3, Column: 11},
+						End:      hcl.Pos{Line: 3, Column: 37},
+					},
+				},
+			},
+			Fixed: `
+locals {
+  value = (var.a ? var.b : var.c)[0]
+}`,
+		},
+		{
+			Name: "operation as a whole value",
+			Content: `
+locals {
+  value = "${var.a ? "b" : "c"}"
+}`,
+			Expected: helper.Issues{
+				{
+					Rule:    NewTerraformDeprecatedInterpolationRule(),
+					Message: "Interpolation-only expressions are deprecated in Terraform v0.12.14",
+					Range: hcl.Range{
+						Filename: "config.tf",
+						Start:    hcl.Pos{Line: 3, Column: 11},
+						End:      hcl.Pos{Line: 3, Column: 33},
+					},
+				},
+			},
+			Fixed: `
+locals {
+  value = var.a ? "b" : "c"
+}`,
+		},
 	}
 
 	rule := NewTerraformDeprecatedInterpolationRule()
