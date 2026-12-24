@@ -144,7 +144,7 @@ func (r *TerraformModuleShallowCloneRule) checkModule(runner tflint.Runner, modu
 	}
 
 	// Check if depth parameter is already set
-	if query.Get("depth") == "1" {
+	if query.Get("depth") != "" {
 		return nil
 	}
 
