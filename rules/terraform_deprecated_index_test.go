@@ -1,10 +1,12 @@
 package rules
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/hashicorp/hcl/v2"
 	"github.com/terraform-linters/tflint-plugin-sdk/helper"
+	"github.com/terraform-linters/tflint-plugin-sdk/tflint"
 )
 
 func Test_TerraformDeprecatedIndexRule(t *testing.T) {
@@ -310,6 +312,58 @@ locals {
 				want[filename] = tc.Fixed
 			}
 			helper.AssertChanges(t, want, runner.Changes())
+		})
+	}
+}
+
+type emitErrorRunner struct {
+	tflint.Runner
+}
+
+func (r *emitErrorRunner) EmitIssueWithFix(tflint.Rule, string, hcl.Range, func(tflint.Fixer) error) error {
+	return errors.New("failed to emit")
+}
+
+func Test_TerraformDeprecatedIndexRule_emitError(t *testing.T) {
+	cases := []struct {
+		Name     string
+		Filename string
+		Content  string
+	}{
+		{
+			Name:     "scope traversal",
+			Filename: "config.tf",
+			Content: `
+locals {
+  value = list.0
+}
+`,
+		},
+		{
+			Name:     "relative traversal",
+			Filename: "config.tf",
+			Content: `
+locals {
+  value = (list).0
+}
+`,
+		},
+		{
+			Name:     "json",
+			Filename: "config.tf.json",
+			Content:  `{"locals": {"value": "${list.0}"}}`,
+		},
+	}
+
+	rule := NewTerraformDeprecatedIndexRule()
+
+	for _, tc := range cases {
+		t.Run(tc.Name, func(t *testing.T) {
+			runner := &emitErrorRunner{Runner: helper.TestRunner(t, map[string]string{tc.Filename: tc.Content})}
+
+			if err := rule.Check(runner); err == nil {
+				t.Fatal("Expected an error, but got none")
+			}
 		})
 	}
 }

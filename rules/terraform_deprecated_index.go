@@ -61,15 +61,14 @@ func (r *TerraformDeprecatedIndexRule) Check(runner tflint.Runner) error {
 		file := files[filename]
 
 		if json.IsJSONExpression(e) {
-			r.checkJSONExpression(runner, e, file.Bytes)
-			return nil
+			return r.checkJSONExpression(runner, e, file.Bytes)
 		}
 
 		switch expr := e.(type) {
 		case *hclsyntax.ScopeTraversalExpr:
-			r.checkLegacyTraversalIndex(runner, expr.Traversal, file.Bytes)
+			return r.checkLegacyTraversalIndex(runner, expr.Traversal, file.Bytes)
 		case *hclsyntax.RelativeTraversalExpr:
-			r.checkLegacyTraversalIndex(runner, expr.Traversal, file.Bytes)
+			return r.checkLegacyTraversalIndex(runner, expr.Traversal, file.Bytes)
 		case *hclsyntax.SplatExpr:
 			if strings.HasPrefix(string(expr.MarkerRange.SliceBytes(file.Bytes)), ".") {
 				if err := runner.EmitIssueWithFix(
