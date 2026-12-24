@@ -485,6 +485,28 @@ resource "aws_instance" "example" {
 			Expected: helper.Issues{},
 		},
 		{
+			Name: "json with used provider alias in ephemeral resource",
+			JSON: true,
+			Content: `
+{
+  "provider": {
+    "aws": [{
+      "alias": "west",
+      "region": "us-west-2"
+    }]
+  },
+  "ephemeral": {
+    "aws_secretsmanager_secret_version": {
+      "example": {
+        "provider": "aws.west",
+        "secret_id": "example"
+      }
+    }
+  }
+}`,
+			Expected: helper.Issues{},
+		},
+		{
 			Name: "json with used provider alias in data source",
 			JSON: true,
 			Content: `

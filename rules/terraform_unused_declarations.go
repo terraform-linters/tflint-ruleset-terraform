@@ -222,7 +222,7 @@ func (r *TerraformUnusedDeclarationsRule) declarations(runner *terraform.Runner)
 	return decl, nil
 }
 
-// removeUsedProviderAliases queries resource, data, and module blocks for provider
+// removeUsedProviderAliases queries resource, data, ephemeral, and module blocks for provider
 // references and removes matching aliases from declarations. This handles .tf.json
 // files where WalkExpressions only visits top-level attributes and doesn't recurse
 // into nested JSON objects.
@@ -242,6 +242,13 @@ func (r *TerraformUnusedDeclarationsRule) removeUsedProviderAliases(runner *terr
 			},
 			{
 				Type:       "data",
+				LabelNames: []string{"type", "name"},
+				Body: &hclext.BodySchema{
+					Attributes: []hclext.AttributeSchema{{Name: "provider"}},
+				},
+			},
+			{
+				Type:       "ephemeral",
 				LabelNames: []string{"type", "name"},
 				Body: &hclext.BodySchema{
 					Attributes: []hclext.AttributeSchema{{Name: "provider"}},
@@ -277,7 +284,7 @@ func (r *TerraformUnusedDeclarationsRule) removeUsedProviderAliases(runner *terr
 
 	for _, block := range body.Blocks {
 		switch block.Type {
-		case "resource", "data":
+		case "resource", "data", "ephemeral":
 			if attr, exists := block.Body.Attributes["provider"]; exists {
 				deleteProviderAliasFromExpr(attr.Expr, decl)
 			}
