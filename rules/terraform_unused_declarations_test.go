@@ -485,6 +485,31 @@ resource "aws_instance" "example" {
 			Expected: helper.Issues{},
 		},
 		{
+			Name: "json with used provider alias in action",
+			JSON: true,
+			Content: `
+{
+  "provider": {
+    "aws": [{
+      "alias": "west",
+      "region": "us-west-2"
+    }]
+  },
+  "action": {
+    "aws_lambda_invoke": {
+      "example": {
+        "provider": "aws.west",
+        "config": {
+          "function_name": "example",
+          "payload": "{}"
+        }
+      }
+    }
+  }
+}`,
+			Expected: helper.Issues{},
+		},
+		{
 			Name: "json with used provider alias in ephemeral resource",
 			JSON: true,
 			Content: `

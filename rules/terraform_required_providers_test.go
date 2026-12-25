@@ -913,6 +913,29 @@ output "foo" {
 			},
 		},
 		{
+			Name: "action",
+			Content: `
+action "local_command" "foo" {}
+`,
+			Expected: helper.Issues{
+				{
+					Rule:    NewTerraformRequiredProvidersRule(),
+					Message: "Missing version constraint for provider \"local\" in `required_providers`",
+					Range: hcl.Range{
+						Filename: "module.tf",
+						Start: hcl.Pos{
+							Line:   2,
+							Column: 1,
+						},
+						End: hcl.Pos{
+							Line:   2,
+							Column: 29,
+						},
+					},
+				},
+			},
+		},
+		{
 			Name: "multiple required providers",
 			Content: `
 terraform {

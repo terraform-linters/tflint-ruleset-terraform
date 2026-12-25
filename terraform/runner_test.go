@@ -470,6 +470,24 @@ check "my_check" {
 			},
 		},
 		{
+			name: "action",
+			content: `
+action "local_command" "main" {}`,
+			want: map[string]*ProviderRef{
+				"local": {Name: "local", DefRange: hcl.Range{Filename: "main.tf", Start: hcl.Pos{Line: 2, Column: 1}, End: hcl.Pos{Line: 2, Column: 30}}},
+			},
+		},
+		{
+			name: "action with provider",
+			content: `
+action "aws_lambda_invoke" "main" {
+  provider = awscc.west
+}`,
+			want: map[string]*ProviderRef{
+				"awscc": {Name: "awscc", DefRange: hcl.Range{Filename: "main.tf", Start: hcl.Pos{Line: 2, Column: 1}, End: hcl.Pos{Line: 2, Column: 34}}},
+			},
+		},
+		{
 			name: "provider-defined function",
 			content: `
 output "foo" {
