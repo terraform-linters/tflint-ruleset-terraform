@@ -265,6 +265,94 @@ provider "template" {}
 `,
 		},
 		{
+			Name: "legacy required_providers string with trailing comment",
+			Content: `
+terraform {
+  required_providers {
+    template = "~> 2" # tflint-ignore: foo
+  }
+}
+
+provider "template" {}
+`,
+			Expected: helper.Issues{
+				{
+					Rule:    NewTerraformRequiredProvidersRule(),
+					Message: "Legacy version constraint for provider \"template\" in `required_providers`",
+					Range: hcl.Range{
+						Filename: "module.tf",
+						Start: hcl.Pos{
+							Line:   4,
+							Column: 16,
+						},
+						End: hcl.Pos{
+							Line:   4,
+							Column: 22,
+						},
+					},
+				},
+			},
+			Fixed: `
+terraform {
+  required_providers {
+    template = {
+      source  = "hashicorp/template"
+      version = "~> 2" # tflint-ignore: foo
+    }
+  }
+}
+
+provider "template" {}
+`,
+		},
+		{
+			Name: "required_providers object missing source with leading comments",
+			Content: `
+terraform {
+  required_providers {
+    template = { # template
+      # Pinned for compatibility
+      # tflint-ignore: foo
+      version = "~> 2"
+    }
+  }
+}
+
+provider "template" {}
+`,
+			Expected: helper.Issues{
+				{
+					Rule:    NewTerraformRequiredProvidersRule(),
+					Message: "Missing `source` for provider \"template\" in `required_providers`",
+					Range: hcl.Range{
+						Filename: "module.tf",
+						Start: hcl.Pos{
+							Line:   4,
+							Column: 16,
+						},
+						End: hcl.Pos{
+							Line:   8,
+							Column: 6,
+						},
+					},
+				},
+			},
+			Fixed: `
+terraform {
+  required_providers {
+    template = { # template
+      source = "hashicorp/template"
+      # Pinned for compatibility
+      # tflint-ignore: foo
+      version = "~> 2"
+    }
+  }
+}
+
+provider "template" {}
+`,
+		},
+		{
 			Name: "legacy required_providers string with variables",
 			Content: `
 variable "template_version" {

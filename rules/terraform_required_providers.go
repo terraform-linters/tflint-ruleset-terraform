@@ -1,9 +1,11 @@
 package rules
 
 import (
+	"bytes"
 	"fmt"
 
 	"github.com/hashicorp/hcl/v2"
+	"github.com/hashicorp/hcl/v2/hclsyntax"
 	tfaddr "github.com/hashicorp/terraform-registry-address"
 	"github.com/terraform-linters/tflint-plugin-sdk/hclext"
 	tfsdk "github.com/terraform-linters/tflint-plugin-sdk/terraform"
@@ -204,10 +206,17 @@ func (r *TerraformRequiredProvidersRule) Check(rr tflint.Runner) error {
 							return tflint.ErrFixNotSupported
 						}
 
-						return f.ReplaceText(requiredProvider.Expr.Range(), fmt.Sprintf(`{
+						file, err := runner.GetFile(requiredProvider.Expr.Range().Filename)
+						if err != nil {
+							return err
+						}
+						// Keep a trailing comment on the same line as the version, since it may be an annotation.
+						replaceRange := rangeWithTrailingComments(file.Bytes, requiredProvider.Expr.Range())
+
+						return f.ReplaceText(replaceRange, fmt.Sprintf(`{
 						source  = "hashicorp/%s" 
 						version = %s
-					}`, name, f.TextAt(requiredProvider.Expr.Range()).Bytes))
+					}`, name, f.TextAt(replaceRange).Bytes))
 					},
 				); err != nil {
 					return err
@@ -259,7 +268,15 @@ func (r *TerraformRequiredProvidersRule) Check(rr tflint.Runner) error {
 							source = "hashicorp/%s"
 						}`, name))
 					}
-					return f.InsertTextBefore(kvs[0].Key.StartRange(), fmt.Sprintf(`source = "hashicorp/%s"`+"\n", name))
+
+					file, err := runner.GetFile(requiredProvider.Expr.Range().Filename)
+					if err != nil {
+						return err
+					}
+					// Insert above any leading comments, since they may be annotations for the first attribute.
+					insertRange := rangeWithLeadingComments(file.Bytes, requiredProvider.Expr.Range().Start, kvs[0].Key.StartRange())
+
+					return f.InsertTextBefore(insertRange, fmt.Sprintf(`source = "hashicorp/%s"`+"\n", name))
 				},
 			); err != nil {
 				return err
@@ -278,4 +295,34 @@ func (r *TerraformRequiredProvidersRule) Check(rr tflint.Runner) error {
 	}
 
 	return nil
+}
+
+// rangeWithTrailingComments extends the range to include comments that follow it on the same line.
+func rangeWithTrailingComments(src []byte, rng hcl.Range) hcl.Range {
+	// The range ends at a token boundary, so lexing can start there. Diagnostics are ignored
+	// because the file has already been parsed.
+	tokens, _ := hclsyntax.LexConfig(src[rng.End.Byte:], rng.Filename, rng.End)
+	for _, token := range tokens {
+		if token.Type != hclsyntax.TokenComment || token.Range.Start.Line != rng.End.Line {
+			break
+		}
+		// Single-line comment tokens include the newline, which must remain outside the range.
+		text := bytes.TrimRight(token.Bytes, "\r\n")
+		rng.End = token.Range.Start
+		rng.End.Byte += len(text)
+	}
+	return rng
+}
+
+// rangeWithLeadingComments extends the range to include comments between the opening brace and the range.
+// Comments on the same line as the brace are not included.
+func rangeWithLeadingComments(src []byte, brace hcl.Pos, rng hcl.Range) hcl.Range {
+	tokens, _ := hclsyntax.LexConfig(src[brace.Byte:rng.Start.Byte], rng.Filename, brace)
+	for _, token := range tokens {
+		if token.Type == hclsyntax.TokenComment && token.Range.Start.Line > brace.Line {
+			rng.Start = token.Range.Start
+			break
+		}
+	}
+	return rng
 }
