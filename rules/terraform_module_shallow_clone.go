@@ -69,10 +69,6 @@ func (r *TerraformModuleShallowCloneRule) Check(rr tflint.Runner) error {
 }
 
 func (r *TerraformModuleShallowCloneRule) checkModule(runner tflint.Runner, module *terraform.ModuleCall) error {
-	if !module.SourceKnown {
-		return nil
-	}
-
 	filename := module.DefRange.Filename
 
 	// Extract query parameters from the original source before calling getter.Detect()
