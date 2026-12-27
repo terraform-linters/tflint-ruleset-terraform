@@ -62,6 +62,49 @@ output "u" { value = data.null_data_source.used }
 `,
 		},
 		{
+			Name: "unused ephemeral resource",
+			Content: `
+ephemeral "random_password" "not_used" {}
+ephemeral "random_password" "used" {}
+provider "postgresql" {
+  password = ephemeral.random_password.used.result
+}
+`,
+			Expected: helper.Issues{
+				{
+					Rule:    NewTerraformUnusedDeclarationsRule(),
+					Message: `ephemeral "random_password" "not_used" is declared but not used`,
+					Range: hcl.Range{
+						Filename: "config.tf",
+						Start:    hcl.Pos{Line: 2, Column: 1},
+						End:      hcl.Pos{Line: 2, Column: 39},
+					},
+				},
+			},
+			Fixed: `
+ephemeral "random_password" "used" {}
+provider "postgresql" {
+  password = ephemeral.random_password.used.result
+}
+`,
+		},
+		{
+			Name: "ephemeral resources used by index and in depends_on",
+			Content: `
+ephemeral "random_password" "counted" {
+  count = 1
+}
+ephemeral "random_password" "dependency" {}
+provider "postgresql" {
+  password = ephemeral.random_password.counted[0].result
+}
+resource "null_resource" "n" {
+  depends_on = [ephemeral.random_password.dependency]
+}
+`,
+			Expected: helper.Issues{},
+		},
+		{
 			Name: "unused local source",
 			Content: `
 locals {
@@ -518,7 +561,10 @@ resource "aws_instance" "example" {
     "aws": [{
       "alias": "west",
       "region": "us-west-2"
-    }]
+    }],
+    "postgresql": {
+      "password": "${ephemeral.aws_secretsmanager_secret_version.example.secret_string}"
+    }
   },
   "ephemeral": {
     "aws_secretsmanager_secret_version": {
