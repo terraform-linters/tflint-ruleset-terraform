@@ -114,10 +114,12 @@ func (w *terraformDeprecatedInterpolationWalker) Enter(expr hcl.Expression) hcl.
 				message,
 				expr.Range(),
 				func(f tflint.Fixer) error {
-					if w.currentContext() == terraformDeprecatedInterpolationContextOperand && isOperation(expr.Wrapped) {
-						return f.ReplaceText(expr.Range(), "(", f.TextAt(expr.Wrapped.Range()), ")")
+					wrapped := f.TextAt(expr.Wrapped.Range())
+					isOperand := w.currentContext() == terraformDeprecatedInterpolationContextOperand && isOperation(expr.Wrapped)
+					if isOperand || !isAttributeValue(wrapped.Bytes) {
+						return f.ReplaceText(expr.Range(), "(", wrapped, ")")
 					}
-					return f.ReplaceText(expr.Range(), f.TextAt(expr.Wrapped.Range()))
+					return f.ReplaceText(expr.Range(), wrapped)
 				},
 			)
 		}

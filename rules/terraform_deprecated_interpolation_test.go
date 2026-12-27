@@ -293,6 +293,84 @@ locals {
   value = var.a ? "b" : "c"
 }`,
 		},
+		{
+			Name: "multi-line operation",
+			Content: `
+locals {
+  value = "${var.a
+    ? "b"
+    : "c"}"
+}`,
+			Expected: helper.Issues{
+				{
+					Rule:    NewTerraformDeprecatedInterpolationRule(),
+					Message: "Interpolation-only expressions are deprecated in Terraform v0.12.14",
+					Range: hcl.Range{
+						Filename: "config.tf",
+						Start:    hcl.Pos{Line: 3, Column: 11},
+						End:      hcl.Pos{Line: 5, Column: 12},
+					},
+				},
+			},
+			Fixed: `
+locals {
+  value = (var.a
+    ? "b"
+  : "c")
+}`,
+		},
+		{
+			Name: "multi-line traversal",
+			Content: `
+locals {
+  value = "${module.a
+    .b}"
+}`,
+			Expected: helper.Issues{
+				{
+					Rule:    NewTerraformDeprecatedInterpolationRule(),
+					Message: "Interpolation-only expressions are deprecated in Terraform v0.12.14",
+					Range: hcl.Range{
+						Filename: "config.tf",
+						Start:    hcl.Pos{Line: 3, Column: 11},
+						End:      hcl.Pos{Line: 4, Column: 9},
+					},
+				},
+			},
+			Fixed: `
+locals {
+  value = (module.a
+  .b)
+}`,
+		},
+		{
+			Name: "multi-line function call",
+			Content: `
+locals {
+  value = "${merge(
+    var.a,
+    var.b,
+  )}"
+}`,
+			Expected: helper.Issues{
+				{
+					Rule:    NewTerraformDeprecatedInterpolationRule(),
+					Message: "Interpolation-only expressions are deprecated in Terraform v0.12.14",
+					Range: hcl.Range{
+						Filename: "config.tf",
+						Start:    hcl.Pos{Line: 3, Column: 11},
+						End:      hcl.Pos{Line: 6, Column: 6},
+					},
+				},
+			},
+			Fixed: `
+locals {
+  value = merge(
+    var.a,
+    var.b,
+  )
+}`,
+		},
 	}
 
 	rule := NewTerraformDeprecatedInterpolationRule()
