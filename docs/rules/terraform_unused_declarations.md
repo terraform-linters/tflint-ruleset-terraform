@@ -1,6 +1,6 @@
 # terraform_unused_declarations
 
-Disallow variables, data sources, locals, and provider aliases that are declared but never used.
+Disallow variables, data sources, ephemeral resources, locals, and provider aliases that are declared but never used.
 
 > This rule is enabled by "recommended" preset.
 
@@ -71,13 +71,13 @@ Warning: provider "azurerm" with alias "test_123" is declared but not used (terr
 
 ## Why
 
-Terraform will ignore variables and locals that are not used. It will refresh declared data sources regardless of usage. However, unreferenced variables and provider aliases likely indicate either a bug (and should be referenced) or removed code (and should be removed).
+Terraform will ignore variables and locals that are not used. It will refresh declared data sources and open declared ephemeral resources regardless of usage. However, unreferenced variables and provider aliases likely indicate either a bug (and should be referenced) or removed code (and should be removed).
 
 ## How To Fix
 
-Remove the declaration. For `variable`, `data`, and `provider` (with alias), remove the entire block. For a `local` value, remove the attribute from the `locals` block.
+Remove the declaration. For `variable`, `data`, `ephemeral`, and `provider` (with alias), remove the entire block. For a `local` value, remove the attribute from the `locals` block.
 
-While data sources should generally not have side effects, take greater care when removing them. For example, removing `data "http"` will cause Terraform to no longer perform an HTTP `GET` request during each plan. If a data source is being used for side effects, add an annotation to ignore it:
+While data sources and ephemeral resources should generally not have side effects, take greater care when removing them. For example, removing `data "http"` will cause Terraform to no longer perform an HTTP `GET` request during each plan. If a data source or ephemeral resource is being used for side effects, add an annotation to ignore it:
 
 ```tf
 # tflint-ignore: terraform_unused_declarations

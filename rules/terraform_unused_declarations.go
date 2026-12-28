@@ -14,16 +14,17 @@ import (
 	"github.com/terraform-linters/tflint-ruleset-terraform/terraform"
 )
 
-// TerraformUnusedDeclarationsRule checks whether variables, data sources, or locals are declared but unused
+// TerraformUnusedDeclarationsRule checks whether variables, data sources, ephemeral resources, or locals are declared but unused
 type TerraformUnusedDeclarationsRule struct {
 	tflint.DefaultRule
 }
 
 type declarations struct {
-	Variables       map[string]*hclext.Block
-	DataResources   map[string]*hclext.Block
-	Locals          map[string]*terraform.Local
-	ProviderAliases map[string]*hclext.Block
+	Variables          map[string]*hclext.Block
+	DataResources      map[string]*hclext.Block
+	EphemeralResources map[string]*hclext.Block
+	Locals             map[string]*terraform.Local
+	ProviderAliases    map[string]*hclext.Block
 }
 
 // NewTerraformUnusedDeclarationsRule returns a new rule
@@ -51,7 +52,7 @@ func (r *TerraformUnusedDeclarationsRule) Link() string {
 	return project.ReferenceLink(r.Name())
 }
 
-// Check emits issues for any variables, locals, and data sources that are declared but not used
+// Check emits issues for any variables, locals, data sources, and ephemeral resources that are declared but not used
 func (r *TerraformUnusedDeclarationsRule) Check(rr tflint.Runner) error {
 	runner := rr.(*terraform.Runner)
 
@@ -100,6 +101,16 @@ func (r *TerraformUnusedDeclarationsRule) Check(rr tflint.Runner) error {
 			return err
 		}
 	}
+	for _, ephemeral := range decl.EphemeralResources {
+		if err := runner.EmitIssueWithFix(
+			r,
+			fmt.Sprintf(`ephemeral "%s" "%s" is declared but not used`, ephemeral.Labels[0], ephemeral.Labels[1]),
+			ephemeral.DefRange,
+			func(f tflint.Fixer) error { return f.RemoveExtBlock(ephemeral) },
+		); err != nil {
+			return err
+		}
+	}
 	for _, local := range decl.Locals {
 		if err := runner.EmitIssueWithFix(
 			r,
@@ -131,10 +142,11 @@ func (r *TerraformUnusedDeclarationsRule) Check(rr tflint.Runner) error {
 
 func (r *TerraformUnusedDeclarationsRule) declarations(runner *terraform.Runner) (*declarations, error) {
 	decl := &declarations{
-		Variables:       map[string]*hclext.Block{},
-		DataResources:   map[string]*hclext.Block{},
-		Locals:          map[string]*terraform.Local{},
-		ProviderAliases: map[string]*hclext.Block{},
+		Variables:          map[string]*hclext.Block{},
+		DataResources:      map[string]*hclext.Block{},
+		EphemeralResources: map[string]*hclext.Block{},
+		Locals:             map[string]*terraform.Local{},
+		ProviderAliases:    map[string]*hclext.Block{},
 	}
 
 	body, err := runner.GetModuleContent(&hclext.BodySchema{
@@ -158,6 +170,11 @@ func (r *TerraformUnusedDeclarationsRule) declarations(runner *terraform.Runner)
 			},
 			{
 				Type:       "data",
+				LabelNames: []string{"type", "name"},
+				Body:       &hclext.BodySchema{},
+			},
+			{
+				Type:       "ephemeral",
 				LabelNames: []string{"type", "name"},
 				Body:       &hclext.BodySchema{},
 			},
@@ -195,6 +212,8 @@ func (r *TerraformUnusedDeclarationsRule) declarations(runner *terraform.Runner)
 			decl.Variables[block.Labels[0]] = block
 		case "data":
 			decl.DataResources[fmt.Sprintf("data.%s.%s", block.Labels[0], block.Labels[1])] = block
+		case "ephemeral":
+			decl.EphemeralResources[fmt.Sprintf("ephemeral.%s.%s", block.Labels[0], block.Labels[1])] = block
 		case "check":
 			for _, data := range block.Body.Blocks {
 				// Scoped data source addresses are unique in the module
@@ -343,6 +362,19 @@ func (r *TerraformUnusedDeclarationsRule) checkForRefsInExpr(expr hcl.Expression
 			// Provider aliases are referenced as <provider>.<alias> (2 parts)
 			providerRef := fmt.Sprintf("%s.%s", traversal.RootName(), attr.Name)
 			delete(decl.ProviderAliases, providerRef)
+		}
+	}
+
+	// The SDK parses ephemeral.TYPE.NAME as a managed resource of type "ephemeral",
+	// so match the traversals directly.
+	for _, traversal := range expr.Variables() {
+		if traversal.RootName() != "ephemeral" || len(traversal) < 3 {
+			continue
+		}
+		typeAttr, typeOk := traversal[1].(hcl.TraverseAttr)
+		nameAttr, nameOk := traversal[2].(hcl.TraverseAttr)
+		if typeOk && nameOk {
+			delete(decl.EphemeralResources, fmt.Sprintf("ephemeral.%s.%s", typeAttr.Name, nameAttr.Name))
 		}
 	}
 
