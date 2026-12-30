@@ -71,3 +71,5 @@ locals {
   value = list[*].a
 }
 ```
+
+A legacy splat ends before an index, but `[*]` applies the index to each element. To keep the index on the resulting list, add parentheses. For example, change `list.*.a[0]` to `(list[*].a)[0]`.
