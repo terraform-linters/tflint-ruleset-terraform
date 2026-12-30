@@ -15,3 +15,11 @@ func isOperation(expr hcl.Expression) bool {
 		return false
 	}
 }
+
+// isAttributeValue returns whether the source of an expression can be used as an
+// attribute value. An expression that contains a line break is valid between the
+// delimiters of a template or brackets, but not necessarily outside of them.
+func isAttributeValue(src []byte) bool {
+	_, diags := hclsyntax.ParseConfig(append([]byte("value = "), src...), "", hcl.InitialPos)
+	return !diags.HasErrors()
+}
