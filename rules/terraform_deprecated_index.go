@@ -56,6 +56,9 @@ func (r *TerraformDeprecatedIndexRule) Check(runner tflint.Runner) error {
 		return err
 	}
 
+	// Expressions that are followed by an index or another splat, such as `list.*.a` in `list.*.a[0]`
+	indexed := map[hcl.Expression]bool{}
+
 	diags := runner.WalkExpressions(tflint.ExprWalkFunc(func(e hcl.Expression) hcl.Diagnostics {
 		filename := e.Range().Filename
 		file := files[filename]
@@ -67,15 +70,29 @@ func (r *TerraformDeprecatedIndexRule) Check(runner tflint.Runner) error {
 		switch expr := e.(type) {
 		case *hclsyntax.ScopeTraversalExpr:
 			return r.checkLegacyTraversalIndex(runner, expr.Traversal, file.Bytes)
+		case *hclsyntax.IndexExpr:
+			indexed[expr.Collection] = true
 		case *hclsyntax.RelativeTraversalExpr:
+			indexed[expr.Source] = true
 			return r.checkLegacyTraversalIndex(runner, expr.Traversal, file.Bytes)
 		case *hclsyntax.SplatExpr:
+			indexed[expr.Source] = true
 			if strings.HasPrefix(string(expr.MarkerRange.SliceBytes(file.Bytes)), ".") {
 				if err := runner.EmitIssueWithFix(
 					r,
 					"List items should be accessed using square brackets",
 					expr.MarkerRange,
 					func(f tflint.Fixer) error {
+						// A legacy splat ends before an index, but `[*]` applies the index to each element.
+						// The parentheses keep the index on the resulting list.
+						if indexed[expr] {
+							if err := f.InsertTextBefore(expr.Range(), "("); err != nil {
+								return err
+							}
+							if err := f.InsertTextAfter(expr.Range(), ")"); err != nil {
+								return err
+							}
+						}
 						return f.ReplaceText(expr.MarkerRange, "[*]")
 					},
 				); err != nil {

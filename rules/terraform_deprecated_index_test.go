@@ -199,6 +199,135 @@ locals {
 `,
 		},
 		{
+			Name: "legacy splat followed by index",
+			Content: `
+locals {
+  value = aws_instance.example.*.id[0]
+}
+`,
+			Expected: helper.Issues{
+				{
+					Rule:    NewTerraformDeprecatedIndexRule(),
+					Message: "List items should be accessed using square brackets",
+					Range: hcl.Range{
+						Filename: "config.tf",
+						Start:    hcl.Pos{Line: 3, Column: 31},
+						End:      hcl.Pos{Line: 3, Column: 33},
+					},
+				},
+			},
+			Fixed: `
+locals {
+  value = (aws_instance.example[*].id)[0]
+}
+`,
+		},
+		{
+			Name: "legacy splat followed by index with reference",
+			Content: `
+locals {
+  value = aws_instance.example.*.id[count.index]
+}
+`,
+			Expected: helper.Issues{
+				{
+					Rule:    NewTerraformDeprecatedIndexRule(),
+					Message: "List items should be accessed using square brackets",
+					Range: hcl.Range{
+						Filename: "config.tf",
+						Start:    hcl.Pos{Line: 3, Column: 31},
+						End:      hcl.Pos{Line: 3, Column: 33},
+					},
+				},
+			},
+			Fixed: `
+locals {
+  value = (aws_instance.example[*].id)[count.index]
+}
+`,
+		},
+		{
+			Name: "legacy splat followed by full splat",
+			Content: `
+locals {
+  value = list.*.items[*].id
+}
+`,
+			Expected: helper.Issues{
+				{
+					Rule:    NewTerraformDeprecatedIndexRule(),
+					Message: "List items should be accessed using square brackets",
+					Range: hcl.Range{
+						Filename: "config.tf",
+						Start:    hcl.Pos{Line: 3, Column: 15},
+						End:      hcl.Pos{Line: 3, Column: 17},
+					},
+				},
+			},
+			Fixed: `
+locals {
+  value = (list[*].items)[*].id
+}
+`,
+		},
+		{
+			Name: "legacy splat and legacy index followed by index",
+			Content: `
+locals {
+  value = list.*.items.0[1]
+}
+`,
+			Expected: helper.Issues{
+				{
+					Rule:    NewTerraformDeprecatedIndexRule(),
+					Message: "List items should be accessed using square brackets",
+					Range: hcl.Range{
+						Filename: "config.tf",
+						Start:    hcl.Pos{Line: 3, Column: 15},
+						End:      hcl.Pos{Line: 3, Column: 17},
+					},
+				},
+				{
+					Rule:    NewTerraformDeprecatedIndexRule(),
+					Message: "List items should be accessed using square brackets",
+					Range: hcl.Range{
+						Filename: "config.tf",
+						Start:    hcl.Pos{Line: 3, Column: 23},
+						End:      hcl.Pos{Line: 3, Column: 25},
+					},
+				},
+			},
+			Fixed: `
+locals {
+  value = (list[*].items[0])[1]
+}
+`,
+		},
+		{
+			Name: "legacy splat in parentheses followed by index",
+			Content: `
+locals {
+  value = (list.*.id)[0]
+}
+`,
+			Expected: helper.Issues{
+				{
+					Rule:    NewTerraformDeprecatedIndexRule(),
+					Message: "List items should be accessed using square brackets",
+					Range: hcl.Range{
+						Filename: "config.tf",
+						Start:    hcl.Pos{Line: 3, Column: 16},
+						End:      hcl.Pos{Line: 3, Column: 18},
+					},
+				},
+			},
+			Fixed: `
+locals {
+  value = (list[*].id)[0]
+}
+`,
+		},
+		{
 			Name: "complex expression",
 			Content: `
 locals {
