@@ -1,6 +1,7 @@
 package rules
 
 import (
+	"bytes"
 	stdjson "encoding/json"
 	"strings"
 
@@ -146,7 +147,10 @@ func (r *TerraformJSONSyntaxRule) checkJSONSyntax(runner tflint.Runner, filename
 
 	// Unmarshal the file bytes to detect the root type
 	var root any
-	if err := stdjson.Unmarshal(file.Bytes, &root); err != nil {
+	decoder := stdjson.NewDecoder(bytes.NewReader(file.Bytes))
+	// Keep numbers as written, because float64 cannot represent all of them
+	decoder.UseNumber()
+	if err := decoder.Decode(&root); err != nil {
 		// If we can't parse it, skip (HCL will report the error)
 		return nil
 	}
@@ -197,22 +201,32 @@ func (r *TerraformJSONSyntaxRule) checkJSONSyntax(runner tflint.Runner, filename
 						}
 						merged[key] = result
 					} else {
-						// Values conflict, collect into array
-						merged[key] = values
+						// Values conflict, collect into array.
+						// A value can already be an array of blocks, and blocks cannot be in nested arrays.
+						blocks := make([]any, 0, len(values))
+						for _, val := range values {
+							if list, ok := val.([]any); ok {
+								blocks = append(blocks, list...)
+							} else {
+								blocks = append(blocks, val)
+							}
+						}
+						merged[key] = blocks
 					}
 				}
 
-				// Marshal back to JSON with indentation
-				fixed, err := stdjson.MarshalIndent(merged, "", "  ")
-				if err != nil {
+				// Marshal back to JSON with indentation and a trailing newline
+				var fixed bytes.Buffer
+				encoder := stdjson.NewEncoder(&fixed)
+				encoder.SetIndent("", "  ")
+				// Do not escape characters that are common in expressions and version constraints, such as ">" and "&"
+				encoder.SetEscapeHTML(false)
+				if err := encoder.Encode(merged); err != nil {
 					return err
 				}
 
-				// Add trailing newline
-				fixedStr := string(fixed) + "\n"
-
 				// Replace entire file content
-				return f.ReplaceText(fileRange, fixedStr)
+				return f.ReplaceText(fileRange, fixed.String())
 			},
 		); err != nil {
 			return err
